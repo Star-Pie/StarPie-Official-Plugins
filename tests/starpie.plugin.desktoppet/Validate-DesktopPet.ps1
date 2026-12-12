@@ -36,7 +36,7 @@ if (Test-Path -LiteralPath $pluginJsonFile) {
     Assert-Condition ($pluginJson.assembly -eq 'StarPie.Plugin.DesktopPet.dll') "plugin.json assembly is 'StarPie.Plugin.DesktopPet.dll'"
     Assert-Condition ($pluginJson.entryType -eq 'StarPie.Plugin.DesktopPet.DesktopPetPlugin') "plugin.json entryType is correct"
     Assert-Condition (@($pluginJson.capabilities).Count -eq 2 -and @($pluginJson.capabilities) -contains 'Ui' -and @($pluginJson.capabilities) -contains 'Wheel') "plugin.json capabilities contains 'Ui' and 'Wheel'"
-    Assert-Condition (@($pluginJson.claimedTypes).Count -eq 0) "plugin.json claimedTypes is empty (does not claim top-level action types)"
+    Assert-Condition ($null -eq $pluginJson.PSObject.Properties['claimedTypes']) "plugin.json must omit obsolete type claims"
 }
 
 # ---------------------------------------------------------------------------------

@@ -17,7 +17,6 @@
   "capabilities": [
     "InputSimulation"
   ],
-  "claimedTypes": [],
   "contributions": {
     "actions": true,
     "icons": false,

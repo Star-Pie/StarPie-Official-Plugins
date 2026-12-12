@@ -19,7 +19,6 @@
     "Process",
     "Clipboard"
   ],
-  "claimedTypes": [],
   "contributions": {
     "actions": true,
     "icons": false,

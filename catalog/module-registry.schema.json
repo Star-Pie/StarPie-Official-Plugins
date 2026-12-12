@@ -36,7 +36,6 @@
           "targetFramework",
           "version",
           "pluginId",
-          "typeClaims",
           "capabilities",
           "contributionId",
           "releaseDirectory"
@@ -44,7 +43,7 @@
         "properties": {
           "id": {
             "type": "string",
-            "pattern": "^starpie\\.(builtin|plugin)\\.[a-z0-9.-]+$"
+            "pattern": "^starpie\\.plugin\\.[a-z0-9.-]+$"
           },
           "name": {
             "type": "string",
@@ -68,15 +67,7 @@
           },
           "pluginId": {
             "type": "string",
-            "pattern": "^starpie\\.(builtin|plugin)\\.[a-z0-9.-]+$"
-          },
-          "typeClaims": {
-            "type": "array",
-            "items": {
-              "type": "string",
-              "minLength": 1
-            },
-            "uniqueItems": true
+            "pattern": "^starpie\\.plugin\\.[a-z0-9.-]+$"
           },
           "capabilities": {
             "type": "array",

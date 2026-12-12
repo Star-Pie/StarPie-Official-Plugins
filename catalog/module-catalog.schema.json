@@ -86,7 +86,6 @@
         "apiVersion",
         "minHostVersion",
         "maxHostVersion",
-        "typeClaims",
         "capabilities"
       ],
       "properties": {
@@ -132,14 +131,6 @@
             "string",
             "null"
           ]
-        },
-        "typeClaims": {
-          "type": "array",
-          "items": {
-            "type": "string",
-            "minLength": 1
-          },
-          "uniqueItems": true
         },
         "capabilities": {
           "type": "array",

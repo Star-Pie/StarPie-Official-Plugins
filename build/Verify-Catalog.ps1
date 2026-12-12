@@ -29,7 +29,7 @@ if ($scopedRelease) {
 }
 $ids = @{}
 foreach ($group in @($catalog.modules)) {
-    if ($group.id -notmatch '^starpie\.' -or $ids.ContainsKey($group.id)) { throw "Invalid or duplicate catalog ID: $($group.id)" }
+    if ((Test-RetiredHostAction $group.id) -or $group.id -notmatch '^starpie\.' -or $ids.ContainsKey($group.id)) { throw "Invalid or duplicate catalog ID: $($group.id)" }
     $ids[$group.id] = $true
     foreach ($key in @('version','packageUrl','sha256','minHostVersion','apiVersion')) { if ($null -ne $group.PSObject.Properties[$key]) { throw "Legacy top-level version fields are forbidden: $($group.id)" } }
     if ($null -eq $group.PSObject.Properties['versions'] -or @($group.versions).Count -eq 0) { throw "Empty history: $($group.id)" }

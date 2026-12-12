@@ -36,7 +36,7 @@ $catalogObj = [ordered]@{
     minimumHostVersion = '1.8.0-beta.1'
     modules = @(
         [ordered]@{
-            id = 'starpie.builtin.command'
+            id = 'starpie.plugin.command'
             versions = @(
                 [ordered]@{
                     version = '1.1.1'
@@ -49,7 +49,6 @@ $catalogObj = [ordered]@{
                     apiVersion = '1.8'
                     targetFramework = 'net8.0-windows'
                     minHostVersion = '1.8.0-beta.5'
-                    typeClaims = @('Command')
                     capabilities = @()
                 }
             )
@@ -68,13 +67,12 @@ $catalogObj = [ordered]@{
                     apiVersion = '1.12'
                     targetFramework = 'net8.0-windows'
                     minHostVersion = '1.8.0-beta.7'
-                    typeClaims = @('Plugin')
                     capabilities = @('ScreenCapture')
                 }
             )
         },
         [ordered]@{
-            id = 'starpie.builtin.special'
+            id = 'starpie.plugin.special'
             versions = @(
                 [ordered]@{
                     version = '1.0.0'
@@ -87,7 +85,6 @@ $catalogObj = [ordered]@{
                     apiVersion = '1.4'
                     targetFramework = 'net8.0-windows'
                     minHostVersion = '1.8.0-beta.1'
-                    typeClaims = @('Special')
                     capabilities = @()
                 }
             )
@@ -238,7 +235,7 @@ if (Test-Path -LiteralPath $realCatalogBootstrap) {
     Assert-Condition ($qrRow -match 'Updated in this release') 'QrScanner row must be marked Updated in this release.'
 
     # Verify Command is referenced from 2026.10.13.1
-    $cmdRow = @($tableRows | Where-Object { $_ -match 'starpie\.builtin\.command' })[0]
+    $cmdRow = @($tableRows | Where-Object { $_ -match 'starpie\.plugin\.command' })[0]
     Assert-Condition ($cmdRow -match 'modules-2026\.10\.13\.1') 'Command row must reference modules-2026.10.13.1.'
 }
 
@@ -267,7 +264,6 @@ $emojiCatalogObj = [ordered]@{
                     apiVersion = '1.15'
                     targetFramework = 'net8.0-windows'
                     minHostVersion = '2.0.1-beta.4'
-                    typeClaims = @()
                     capabilities = @('Ui', 'InputSimulation', 'Clipboard', 'FileSystem')
                 }
             )

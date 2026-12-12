@@ -23,6 +23,7 @@ $env:STARPIE_MODULE_REGISTRY=Join-Path $OutputRoot 'module-registry.json'
 & (Join-Path $root 'build\Import-ModuleRegistryFromSource.ps1') -OutputPath $env:STARPIE_MODULE_REGISTRY | Out-Null
 $registry = Get-ModuleRegistry
 $modules = @(Get-EnabledModules $registry)
+Assert-Condition (@($modules | Where-Object { $_.id -notlike 'starpie.plugin.*' -or $_.PSObject.Properties['typeClaims'] }).Count -eq 0) 'old modules or routing fields in registry'
 $records = @()
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 # ZipArchiveMode 住在 System.IO.Compression 里，Windows PowerShell 5.1 下不会随 FileSystem 程序集一起载入。
@@ -42,7 +43,7 @@ foreach ($module in $modules) {
         $writer = [IO.StreamWriter]::new($entry.Open(),[Text.UTF8Encoding]::new($false))
         try { $writer.Write($manifest) } finally { $writer.Dispose() }
     } finally { $archive.Dispose() }
-    $records += [pscustomobject]@{ id=$module.id;version=$module.version;packagePath=$packagePath;assetName=$assetName;sha256=(Get-FileHash -LiteralPath $packagePath -Algorithm SHA256).Hash.ToLowerInvariant();size=(Get-Item -LiteralPath $packagePath).Length;apiVersion=$module.apiVersion;minHostVersion=$module.minHostVersion;typeClaims=@($module.typeClaims);capabilities=@($module.capabilities);signature=$null }
+    $records += [pscustomobject]@{ id=$module.id;version=$module.version;packagePath=$packagePath;assetName=$assetName;sha256=(Get-FileHash -LiteralPath $packagePath -Algorithm SHA256).Hash.ToLowerInvariant();size=(Get-Item -LiteralPath $packagePath).Length;apiVersion=$module.apiVersion;minHostVersion=$module.minHostVersion;capabilities=@($module.capabilities);signature=$null }
 }
 $packagesPath = Join-Path $OutputRoot 'packages.json'; Write-JsonFile -Value @($records) -Path $packagesPath
 $catalogPath = Join-Path $OutputRoot 'first.json'
@@ -60,34 +61,39 @@ foreach ($processModule in $processModules) {
     $processEntry = @($first.modules | Where-Object id -CEQ $processModule.id)[0].versions[0]
     Assert-Condition ($processEntry.runtime -eq 'process') "进程插件 $($processModule.id) 的目录条目丢失 runtime=process"
 }
-$assemblyEntry = @($first.modules | Where-Object id -CEQ 'starpie.builtin.launch')[0].versions[0]
+$assemblyEntry = @($first.modules | Where-Object id -CEQ 'starpie.plugin.keypadlayer')[0].versions[0]
 Assert-Condition ($assemblyEntry.runtime -eq 'assembly') '程序集插件的目录条目未显式标注 runtime=assembly'
-$launch = @($first.modules | Where-Object id -EQ 'starpie.builtin.launch')[0]
-$currentLaunchVersion = [string](@($modules | Where-Object id -EQ $launch.id)[0].version)
-Assert-Condition ((Compare-CatalogVersions $currentLaunchVersion '1.0.1') -gt 0) 'fixture historical version must precede the current module version'
-$old = $launch.versions[0] | ConvertTo-Json -Depth 100 | ConvertFrom-Json -Depth 100
-$old.version='1.0.1';$old.apiVersion='1.4';$old.minHostVersion='1.8.0-beta.1';$old.releaseTag='old-test';$old.assetName='StarPie.Plugin.Launch-1.0.1.spkg';$old.packageUrl='https://github.com/Star-Pie/StarPie-Official-Plugins/releases/download/old-test/StarPie.Plugin.Launch-1.0.1.spkg';$old.sha256=('b'*64);$old.size=1024
-$launch.versions += $old
+$keypad = @($first.modules | Where-Object id -EQ 'starpie.plugin.keypadlayer')[0]
+$currentKeypadLayerVersion = [string](@($modules | Where-Object id -EQ $keypad.id)[0].version)
+Assert-Condition ((Compare-CatalogVersions $currentKeypadLayerVersion '1.0.1') -gt 0) 'fixture historical version must precede the current module version'
+$old = $keypad.versions[0] | ConvertTo-Json -Depth 100 | ConvertFrom-Json -Depth 100
+$old.version='1.0.1';$old.apiVersion='1.4';$old.minHostVersion='1.8.0-beta.1';$old.releaseTag='old-test';$old.assetName='StarPie.Plugin.KeypadLayer-1.0.1.spkg';$old.packageUrl='https://github.com/Star-Pie/StarPie-Official-Plugins/releases/download/old-test/StarPie.Plugin.KeypadLayer-1.0.1.spkg';$old.sha256=('b'*64);$old.size=1024
+$keypad.versions += $old
 # Feed unsorted history to the publisher; keep $first canonical for the later v1 fixture.
 $previousCatalog = $first | ConvertTo-Json -Depth 100 | ConvertFrom-Json -Depth 100
-$previousLaunch = @($previousCatalog.modules | Where-Object id -EQ $launch.id)[0]
-$previousLaunch.versions = @($previousLaunch.versions[1], $previousLaunch.versions[0])
+$previousKeypadLayer = @($previousCatalog.modules | Where-Object id -EQ $keypad.id)[0]
+$previousKeypadLayer.versions = @($previousKeypadLayer.versions[1], $previousKeypadLayer.versions[0])
+# Supply a real legacy shape; no former host action or retired field may enter the new catalog.
+$previousKeypadLayer.versions[0] | Add-Member -NotePropertyName typeClaims -NotePropertyValue @()
+$previousCatalog.modules += [pscustomobject]@{ id='starpie.builtin.launch'; versions=@($old) }
 $previousPath=Join-Path $OutputRoot 'previous.json'; Write-JsonFile $previousCatalog $previousPath
 $emptyPath=Join-Path $OutputRoot 'empty-packages.json';[IO.File]::WriteAllText($emptyPath,'[]')
 $args.PackagesJson=$emptyPath;$args.PreviousCatalogPath=$previousPath;$args.OutputPath=Join-Path $OutputRoot 'second.json'
 & (Join-Path $root 'build\Generate-ModuleCatalog.ps1') @args | Out-Null
 & (Join-Path $root 'build\Verify-Catalog.ps1') -CatalogPath $args.OutputPath
 $second=Read-JsonFile $args.OutputPath
-$history=@($second.modules | Where-Object id -EQ $launch.id)[0].versions
+Assert-Condition ($second.modules.id -notcontains 'starpie.builtin.launch') 'retired module returned from history'
+Assert-Condition (@($second.modules.versions | Where-Object { $_.PSObject.Properties['typeClaims'] }).Count -eq 0) 'old routing field retained'
+$history=@($second.modules | Where-Object id -EQ $keypad.id)[0].versions
 Assert-Condition ($history.Count -eq 2) 'historical version lost'
 Assert-Condition ((@($history | Where-Object version -EQ '1.0.1')[0]).minHostVersion -eq '1.8.0-beta.1') 'old requirements overwritten by current source'
 Assert-Condition ((@($history | Where-Object version -EQ '1.0.1')[0]).sha256 -eq ('b'*64)) 'historical hash changed'
-Assert-Condition (($history.version -join '|') -ceq (@($currentLaunchVersion, '1.0.1') -join '|')) 'history not sorted descending or versions changed'
+Assert-Condition (($history.version -join '|') -ceq (@($currentKeypadLayerVersion, '1.0.1') -join '|')) 'history not sorted descending or versions changed'
 $changed=& (Join-Path $root 'build\Get-VersionChanges.ps1') -PreviousCatalogPath $args.OutputPath
 Assert-Condition (-not ($changed | ConvertFrom-Json).hasModules -and ($changed | ConvertFrom-Json).changed.Count -eq 0) 'v2 version change detection fails'
-& (Join-Path $root 'build\New-ReleaseNotes.ps1') -CatalogPath $args.OutputPath -ChangedModuleIds @($launch.id) -ReleaseTag test-catalog-v2 -ReleaseChannel beta -RepositoryUrl 'https://github.com/Star-Pie/StarPie-Official-Plugins' -OutputPath (Join-Path $OutputRoot 'notes.md')
-$expectedLaunchRow = "| $($launch.versions[0].name) | ``$($launch.id)`` | $currentLaunchVersion | Updated in this release | $($launch.versions[0].minHostVersion) | $($launch.versions[0].apiVersion) | [$($launch.versions[0].assetName)](https://github.com/Star-Pie/StarPie-Official-Plugins/releases/download/test-catalog-v2/$($launch.versions[0].assetName)) |"
-Assert-Condition ((Get-Content -LiteralPath (Join-Path $OutputRoot 'notes.md')) -ccontains $expectedLaunchRow) 'release notes omit the latest launch module version'
+& (Join-Path $root 'build\New-ReleaseNotes.ps1') -CatalogPath $args.OutputPath -ChangedModuleIds @($keypad.id) -ReleaseTag test-catalog-v2 -ReleaseChannel beta -RepositoryUrl 'https://github.com/Star-Pie/StarPie-Official-Plugins' -OutputPath (Join-Path $OutputRoot 'notes.md')
+$expectedKeypadLayerRow = "| $($keypad.versions[0].name) | ``$($keypad.id)`` | $currentKeypadLayerVersion | Updated in this release | $($keypad.versions[0].minHostVersion) | $($keypad.versions[0].apiVersion) | [$($keypad.versions[0].assetName)](https://github.com/Star-Pie/StarPie-Official-Plugins/releases/download/test-catalog-v2/$($keypad.versions[0].assetName)) |"
+Assert-Condition ((Get-Content -LiteralPath (Join-Path $OutputRoot 'notes.md')) -ccontains $expectedKeypadLayerRow) 'release notes omit the latest keypad module version'
 # Stable promotion keeps every immutable beta version, including old compatibility records.
 $args.PreviousCatalogPath=$args.OutputPath;$args.OutputPath=Join-Path $OutputRoot 'promoted.json';$args.ReleaseChannel='stable'
 & (Join-Path $root 'build\Generate-ModuleCatalog.ps1') @args | Out-Null
@@ -104,9 +110,12 @@ $partialPrevious=$second | ConvertTo-Json -Depth 100 | ConvertFrom-Json -Depth 1
 $selectedId='starpie.plugin.temporarykeyboard'
 $unreleasedIds=@('starpie.plugin.qrscanner','starpie.plugin.selinga')
 $partialPrevious.modules=@($partialPrevious.modules | Where-Object { $_.id -ne $selectedId -and $_.id -notin $unreleasedIds })
-$partialLaunch=@($partialPrevious.modules | Where-Object id -EQ $launch.id)[0]
-$partialLaunch.versions=@($partialLaunch.versions | Where-Object version -EQ '1.0.1')
-$partialPreviousPath=Join-Path $OutputRoot 'partial-previous.json';Write-JsonFile $partialPrevious $partialPreviousPath
+$partialKeypadLayer=@($partialPrevious.modules | Where-Object id -EQ $keypad.id)[0]
+$partialKeypadLayer.versions=@($partialKeypadLayer.versions | Where-Object version -EQ '1.0.1')
+$withRetired = $partialPrevious | ConvertTo-Json -Depth 100 | ConvertFrom-Json -Depth 100
+$withRetired.modules += [pscustomobject]@{ id='starpie.builtin.command'; versions=@($old) }
+$withRetired.modules[0].versions[0] | Add-Member -NotePropertyName typeClaims -NotePropertyValue @()
+$partialPreviousPath=Join-Path $OutputRoot 'partial-previous.json';Write-JsonFile $withRetired $partialPreviousPath
 $partialPackagesPath=Join-Path $OutputRoot 'partial-packages.json';Write-JsonFile @($records | Where-Object id -EQ $selectedId) $partialPackagesPath
 $partialArgs=@{ReleaseTag='partial-test';ReleaseChannel='beta';PackagesJson=$partialPackagesPath;PreviousCatalogPath=$partialPreviousPath;Repository='Star-Pie/StarPie-Official-Plugins';OutputPath=(Join-Path $OutputRoot 'partial.json');RequirePackageManifest=$true}
 Assert-Fails { & (Join-Path $root 'build\Generate-ModuleCatalog.ps1') @partialArgs }
@@ -115,6 +124,7 @@ $partialArgs.ReleasedModuleIds=@($selectedId)
 $verifyPartial=@{CatalogPath=$partialArgs.OutputPath;ReleasedModuleIds=@($selectedId);PreviousCatalogPath=$partialPreviousPath}
 & (Join-Path $root 'build\Verify-Catalog.ps1') @verifyPartial
 $partial=Read-JsonFile $partialArgs.OutputPath
+Assert-Condition ($partial.modules.id -notcontains 'starpie.builtin.command') 'scoped release resurrected a retired host module'
 Assert-Condition ($partial.modules.Count -eq $modules.Count-2) 'partial release included unrequested new modules or lost retained modules'
 Assert-Condition ((@($partial.modules | Where-Object id -EQ $selectedId)[0]).versions[0].releaseTag -eq 'partial-test') 'selected package was not included'
 foreach($group in $partialPrevious.modules){
@@ -124,11 +134,11 @@ foreach($group in $partialPrevious.modules){
 Assert-Fails { & (Join-Path $root 'build\Verify-Catalog.ps1') -CatalogPath $partialArgs.OutputPath }
 Assert-Fails { & (Join-Path $root 'build\Verify-Catalog.ps1') -CatalogPath $partialArgs.OutputPath -ReleasedModuleIds $selectedId }
 $badPartial=$partial | ConvertTo-Json -Depth 100 | ConvertFrom-Json -Depth 100
-$badPartial.modules=@($badPartial.modules | Where-Object id -NE $launch.id)
+$badPartial.modules=@($badPartial.modules | Where-Object id -NE $keypad.id)
 $badPath=Join-Path $OutputRoot 'partial-missing-history.json';Write-JsonFile $badPartial $badPath
 Assert-Fails { & (Join-Path $root 'build\Verify-Catalog.ps1') -CatalogPath $badPath -ReleasedModuleIds $selectedId -PreviousCatalogPath $partialPreviousPath }
 $badPartial=$partial | ConvertTo-Json -Depth 100 | ConvertFrom-Json -Depth 100
-(@($badPartial.modules | Where-Object id -EQ $launch.id)[0]).versions[0].minHostVersion='1.0.0'
+(@($badPartial.modules | Where-Object id -EQ $keypad.id)[0]).versions[0].minHostVersion='1.0.0'
 $badPath=Join-Path $OutputRoot 'partial-altered-history.json';Write-JsonFile $badPartial $badPath
 Assert-Fails { & (Join-Path $root 'build\Verify-Catalog.ps1') -CatalogPath $badPath -ReleasedModuleIds $selectedId -PreviousCatalogPath $partialPreviousPath }
 $partialArgs.PackagesJson=$emptyPath
@@ -157,7 +167,7 @@ try {
     Assert-Fails { & (Join-Path $root 'build\Generate-ModuleCatalog.ps1') @partialArgs }
 } finally { $env:STARPIE_MODULE_REGISTRY=$savedRegistry }
 $extraVersion=$partial | ConvertTo-Json -Depth 100 | ConvertFrom-Json -Depth 100
-(@($extraVersion.modules | Where-Object id -CEQ $launch.id)[0]).versions += $launch.versions[0]
+(@($extraVersion.modules | Where-Object id -CEQ $keypad.id)[0]).versions += $keypad.versions[0]
 $extraPath=Join-Path $OutputRoot 'partial-unrequested-version.json';Write-JsonFile $extraVersion $extraPath
 Assert-Fails { & (Join-Path $root 'build\Verify-Catalog.ps1') -CatalogPath $extraPath -ReleasedModuleIds $selectedId -PreviousCatalogPath $partialPreviousPath }
 # Historical modules survive source removal; only a separately approved withdrawal may drop them.
@@ -186,11 +196,11 @@ $args.PreviousCatalogPath=$v1Path;$args.OutputPath=Join-Path $OutputRoot 'migrat
 & (Join-Path $root 'build\Generate-ModuleCatalog.ps1') @args | Out-Null
 & (Join-Path $root 'build\Verify-Catalog.ps1') -CatalogPath $args.OutputPath
 Assert-Condition ((Read-JsonFile $args.OutputPath).schemaVersion -eq 2) 'v1 publishing migration failed'
-$changedHash=$launch.versions[0] | ConvertTo-Json -Depth 100 | ConvertFrom-Json -Depth 100;$changedHash.sha256=('c'*64)
-Assert-Fails { Merge-CatalogVersions -Id $launch.id -Previous @($launch.versions) -NewRelease $changedHash }
-Assert-Fails { Merge-CatalogVersions -Id $launch.id -Previous @($old,$old) }
+$changedHash=$keypad.versions[0] | ConvertTo-Json -Depth 100 | ConvertFrom-Json -Depth 100;$changedHash.sha256=('c'*64)
+Assert-Fails { Merge-CatalogVersions -Id $keypad.id -Previous @($keypad.versions) -NewRelease $changedHash }
+Assert-Fails { Merge-CatalogVersions -Id $keypad.id -Previous @($old,$old) }
 $wrongRange=$old | ConvertTo-Json -Depth 100 | ConvertFrom-Json -Depth 100;$wrongRange.maxHostVersion='1.0.0'
-Assert-Fails { Assert-CatalogRelease $wrongRange $launch.id }
+Assert-Fails { Assert-CatalogRelease $wrongRange $keypad.id }
 $corruptRecords=$records | ConvertTo-Json -Depth 100 | ConvertFrom-Json -Depth 100
 $corruptRecords[0].sha256=('d'*64)
 $corruptPath=Join-Path $OutputRoot 'corrupt-packages.json';Write-JsonFile @($corruptRecords) $corruptPath
@@ -200,8 +210,8 @@ Assert-Fails { & (Join-Path $root 'build\Generate-ModuleCatalog.ps1') @script:ar
 $global:fixtureCatalogs=@{}
 $recent=$v1 | ConvertTo-Json -Depth 100 | ConvertFrom-Json -Depth 100;$recent.releaseTag='recent';$global:fixtureCatalogs['recent']=$recent
 $older=$v1 | ConvertTo-Json -Depth 100 | ConvertFrom-Json -Depth 100;$older.releaseTag='older'
-$olderLaunch=@($older.modules | Where-Object id -EQ $launch.id)[0]
-foreach($property in $old.PSObject.Properties){$olderLaunch.$($property.Name)=$property.Value}
+$olderKeypadLayer=@($older.modules | Where-Object id -EQ $keypad.id)[0]
+foreach($property in $old.PSObject.Properties){$olderKeypadLayer.$($property.Name)=$property.Value}
 $global:fixtureCatalogs['older']=$older
 function global:gh {
     $arguments=@($args);$global:LASTEXITCODE=0
@@ -212,7 +222,7 @@ function global:gh {
 }
 $previousResult=& (Join-Path $root 'build\Get-PreviousCatalog.ps1') -Channel beta -Repository Star-Pie/StarPie-Official-Plugins -OutputDirectory (Join-Path $OutputRoot 'bootstrap')
 $boot=Read-JsonFile $previousResult
-Assert-Condition ($boot.schemaVersion -eq 2 -and (@($boot.modules | Where-Object id -EQ $launch.id)[0]).versions.Count -eq 2) 'v1 bootstrap lost superseded versions'
+Assert-Condition ($boot.schemaVersion -eq 2 -and (@($boot.modules | Where-Object id -EQ $keypad.id)[0]).versions.Count -eq 2) 'v1 bootstrap lost superseded versions'
 $global:fixtureCatalogs['recent'].releaseTag='wrong-tag'
 Assert-Fails { & (Join-Path $root 'build\Get-PreviousCatalog.ps1') -Channel beta -Repository Star-Pie/StarPie-Official-Plugins -OutputDirectory (Join-Path $OutputRoot 'invalid-tag') }
 $global:fixtureCatalogs['recent'].releaseTag='recent';$global:fixtureCatalogs['recent'].schemaVersion=99

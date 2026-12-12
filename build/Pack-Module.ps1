@@ -96,14 +96,6 @@ if (Test-Path -LiteralPath $pluginJsonSource) {
     Copy-Item -LiteralPath $pluginJsonSource -Destination (Join-Path $stagingRoot 'plugin.json') -Force
 }
 else {
-    $claims = @()
-    foreach ($claim in @($module.typeClaims)) {
-        $claims += [ordered]@{
-            typeName = $claim
-            contributionId = $module.contributionId
-        }
-    }
-
     $pluginManifest = [ordered]@{
         schemaVersion = 1
         id = $module.pluginId
@@ -121,7 +113,6 @@ else {
         assembly = $module.assembly
         entryType = $module.entryType
         capabilities = @($module.capabilities)
-        claimedTypes = $claims
         contributions = [ordered]@{
             actions = $true
             icons = $false
@@ -160,7 +151,6 @@ $moduleManifest = [ordered]@{
     maxHostVersion = $module.maxHostVersion
     runtime = $runtime
     targetFramework = $module.targetFramework
-    typeClaims = @($module.typeClaims)
     capabilities = @($module.capabilities)
     releaseTag = $ReleaseTag
     files = $files
@@ -191,7 +181,6 @@ $package = [ordered]@{
     apiVersion = if ($module.apiVersion) { $module.apiVersion } else { $registry.sdkApiVersion }
     minHostVersion = if ($module.minHostVersion) { $module.minHostVersion } else { $registry.minimumHostVersion }
     maxHostVersion = $module.maxHostVersion
-    typeClaims = @($module.typeClaims)
     capabilities = @($module.capabilities)
     releaseTag = $ReleaseTag
 }

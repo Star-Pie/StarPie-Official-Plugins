@@ -8,7 +8,6 @@
   "pluginId": "starpie.plugin.example",
   "contributionId": "example",
   "entryType": "StarPie.Plugin.Example.ExamplePlugin",
-  "typeClaims": [],
   "capabilities": ["Process"],
   "releaseDirectory": "example",
   "description": "Official example module.",

@@ -14,7 +14,6 @@
   "assembly": "StarPie.Plugin.TemporaryKeyboard.dll",
   "entryType": "StarPie.Plugin.TemporaryKeyboard.TemporaryKeyboardPlugin",
   "capabilities": ["Ui", "InputSimulation"],
-  "claimedTypes": [],
   "contributions": { "actions": true, "icons": false, "i18n": true },
   "dependencies": [],
   "tags": ["official", "input", "keyboard"],
