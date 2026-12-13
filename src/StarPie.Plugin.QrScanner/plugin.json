@@ -20,7 +20,6 @@
     "Clipboard",
     "Process"
   ],
-  "claimedTypes": [],
   "contributions": {
     "actions": true,
     "icons": true,

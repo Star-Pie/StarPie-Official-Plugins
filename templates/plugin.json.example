@@ -17,7 +17,6 @@
   "capabilities": [
     "Process"
   ],
-  "claimedTypes": [],
   "contributions": {
     "actions": true,
     "icons": false,

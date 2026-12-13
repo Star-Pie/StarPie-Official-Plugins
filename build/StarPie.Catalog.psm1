@@ -48,7 +48,7 @@ function Get-LatestCatalogVersion {
 
 function Assert-CatalogRelease {
     param([Parameter(Mandatory)][object]$Release,[Parameter(Mandatory)][string]$Id)
-    foreach ($key in @('version','name','releaseTag','assetName','packageUrl','sha256','size','apiVersion','targetFramework','minHostVersion','typeClaims','capabilities')) {
+    foreach ($key in @('version','name','releaseTag','assetName','packageUrl','sha256','size','apiVersion','targetFramework','minHostVersion','capabilities')) {
         if ($null -eq $Release.PSObject.Properties[$key]) { throw "Missing $key in $Id release" }
     }
     ConvertTo-CatalogVersion ([string]$Release.version) | Out-Null
@@ -102,12 +102,18 @@ function Get-CatalogReleaseSelection {
     return ,$selected
 }
 
+# Only the twelve host actions retire. Do not treat an arbitrary missing plugin as retired.
+function Test-RetiredHostAction {
+    param([string]$Id)
+    return $Id -match '^starpie\.builtin\.(command|folder|launch|movemonitor|ocr|shelltool|switchwindow|system|tile|toggletopmost|weburl|windowopacity)$'
+}
+
 function Assert-CatalogHistoryPreserved {
     param([Parameter(Mandatory)]$Catalog,[object]$PreviousCatalog,[Parameter(Mandatory)]$Selected,[object[]]$EnabledModules)
     $previous = @{}
     $previousGroups = if ($null -ne $PreviousCatalog) { @($PreviousCatalog.modules) } else { @() }
     foreach ($group in $previousGroups) {
-        if ($null -eq $group) { continue }
+        if ($null -eq $group -or (Test-RetiredHostAction $group.id)) { continue }
         if ($previous.ContainsKey($group.id)) { throw "Duplicate previous module: $($group.id)" }
         $previous[$group.id] = $group
     }
@@ -126,7 +132,7 @@ function Assert-CatalogHistoryPreserved {
             $retained = @($newVersions | Where-Object version -CEQ $old.version)
             if ($retained.Count -ne 1) { throw "Historical version was removed: $id $($old.version)" }
             foreach ($property in $old.PSObject.Properties) {
-                if ($property.Name -eq 'id') { continue } # v1 entries have the ID on the release record.
+                if ($property.Name -in @('id','typeClaims')) { continue } # v1 identity and retired metadata only.
                 $value = $retained[0].PSObject.Properties[$property.Name]
                 if ($null -eq $value -or
                     (ConvertTo-Json -InputObject $property.Value -Depth 100 -Compress) -cne
@@ -148,4 +154,4 @@ function Assert-CatalogHistoryPreserved {
     }
 }
 
-Export-ModuleMember -Function Get-CatalogProperty,ConvertTo-CatalogVersion,Compare-CatalogVersions,Get-CatalogVersions,Get-LatestCatalogVersion,Assert-CatalogRelease,Merge-CatalogVersions,Get-CatalogReleaseSelection,Assert-CatalogHistoryPreserved
+Export-ModuleMember -Function Test-RetiredHostAction,Get-CatalogProperty,ConvertTo-CatalogVersion,Compare-CatalogVersions,Get-CatalogVersions,Get-LatestCatalogVersion,Assert-CatalogRelease,Merge-CatalogVersions,Get-CatalogReleaseSelection,Assert-CatalogHistoryPreserved

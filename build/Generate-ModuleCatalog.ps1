@@ -36,6 +36,7 @@ if ($PreviousCatalogPath -and (Test-Path -LiteralPath $PreviousCatalogPath)) {
     $previousCatalog = Read-JsonFile -Path $PreviousCatalogPath
     if ($previousCatalog.schemaVersion -notin @(1,2)) { throw "Unsupported previous catalog schema: $($previousCatalog.schemaVersion)" }
     foreach ($item in @($previousCatalog.modules)) {
+        if (Test-RetiredHostAction $item.id) { continue }
         if ($previousModules.ContainsKey($item.id)) { throw "Duplicate previous module: $($item.id)" }
         $previousModules[$item.id] = $item
     }
@@ -69,6 +70,7 @@ function Get-ManifestMetadata {
 
 $newPackages = @{}
 foreach ($package in $packages) {
+    if (Test-RetiredHostAction $package.id) { throw "Retired module: $($package.id)" }
     if ($newPackages.ContainsKey($package.id) -or ($scopedRelease -and -not $selected.Contains($package.id))) { throw "Duplicate or unrequested package: $($package.id)" }
     $newPackages[$package.id] = $package
 }
@@ -122,7 +124,6 @@ foreach ($module in $catalogSources) {
             targetFramework = $manifest.targetFramework
             minHostVersion = if ($manifest.minHostVersion) { $manifest.minHostVersion } else { $package.minHostVersion }
             maxHostVersion = $manifest.maxHostVersion
-            typeClaims = @($package.typeClaims)
             capabilities = @(if ($manifest.capabilities) { @($manifest.capabilities) } else { @($package.capabilities) })
             signature = $package.signature
         }
@@ -131,7 +132,7 @@ foreach ($module in $catalogSources) {
     if ($previousModules.ContainsKey($module.id)) {
         foreach ($old in @(Get-CatalogVersions $previousModules[$module.id])) {
             $copy = [ordered]@{}
-            foreach ($property in $old.PSObject.Properties) { if ($property.Name -ne 'id') { $copy[$property.Name] = $property.Value } }
+            foreach ($property in $old.PSObject.Properties) { if ($property.Name -notin @('id','typeClaims')) { $copy[$property.Name] = $property.Value } }
             if (-not $copy['targetFramework']) {
                 # v1 元数据缺失时，从原 SHA-256 对应的历史包补齐，绝不从当前源清单猜测旧版本。
                 if ($old.sha256 -notmatch '^[a-fA-F0-9]{64}$' -or [long]$old.size -le 0 -or [long]$old.size -gt 100MB) { throw 'Invalid historical integrity metadata.' }

@@ -1,80 +1,169 @@
-using System;
-using System.Collections.Generic;
-using System.Threading;
-using System.Threading.Tasks;
-using StarPie.Plugin;
+using System.Diagnostics;
+using System.Drawing;
+using System.Drawing.Imaging;
+using System.Runtime.InteropServices;
 
 namespace StarPie.Plugin.Ocr;
 
-/// <summary>
-/// 动作「截屏识字 (OCR)」。对应配置里的 <c>Type="Ocr"</c>（历史别名 <c>ScreenOcr</c>）。
-/// <para>
-/// <b>无参数</b>：识别区域由用户在按下扇区之后<b>现场框选</b>，没有任何需要事先保存的配置。
-/// 这也是为什么它的手写面板里没有输入控件，只有一段说明与两枚按钮
-/// （✂️ 立即测试截屏、⚙️ 接口配置）—— 那两枚按钮操作的是<b>全局</b> OCR 设置与一次性测试，
-/// 不属于某个扇区的动作参数，因此不进 <see cref="Parameters"/>。
-/// </para>
-/// <para>
-/// <b>执行体只有一行转发</b>：截图、框选、识别全在宿主侧。插件不碰任何截图 API，
-/// 这正是「宿主自己的动作真的能靠 SDK 独立跑起来」的检验方式之一。
-/// </para>
-/// </summary>
-internal sealed class OcrAction : IActionContribution
+public sealed class OcrPlugin : IStarPiePlugin
 {
-    private readonly IPluginContext _context;
+    private readonly List<IDisposable> _tokens = new();
+    public void Initialize(IPluginContext context)
+    {
+        if (context is not IImageCapturePluginContext capture || context is not ITextResultPluginContext results)
+            throw new PluginContractException("OCR requires the host image and text services.");
+        Texts.Register(context.I18n);
+        var session = new OcrSession(context, capture.Images, results.TextResults);
+        _tokens.Add(context.Actions.Register(new OcrAction(context, session, false)));
+        _tokens.Add(context.Actions.Register(new OcrAction(context, session, true)));
+        _tokens.Add(context.SettingsPage.Register(new SettingsPageDescriptor
+        {
+            TitleKey = "OcrCardTitle", Title = context.I18n.T("OcrCardTitle"),
+            DescriptionKey = "about", Description = context.I18n.T("about"), ActionIds = ["configure", "recognize"],
+        }));
+    }
 
-    public OcrAction(IPluginContext context) => _context = context;
+    public void Shutdown()
+    {
+        foreach (var token in _tokens) token.Dispose();
+        _tokens.Clear();
+    }
+}
 
-    // 属性而不是缓存字段：界面语言可以在运行时切换，每次访问重新取词条，界面才会跟着语言走。
-    private string T(string key, string fallback) => _context.I18n.T(key, fallback);
-
+internal sealed class OcrAction(IPluginContext context, OcrSession session, bool settings) : IActionContribution
+{
+    private string Label => settings ? "BtnConfigOcr" : "ActionTypeOcrShort";
     public ActionDescriptor Descriptor => new()
     {
-        Id = "ocr",
-        DisplayName = T("ocr.title", Texts.OcrTitle),
-        Description = null,
-
-        // 分类留空：认领了顶层类型的动作出现在「动作类型」主下拉里，不进插件动作的分组体系。
-        Category = "",
-        IconKey = null,
-
-        // 【必须与拆分前一致】原来它作为内建动作就在动作线程上同步执行。
-        Kind = ActionKind.Sequential,
-        TimeoutSeconds = 0,
+        Id = settings ? "configure" : "recognize", Kind = ActionKind.Background, TimeoutSeconds = 300,
+        DisplayName = context.I18n.T(Label), DisplayNameKey = Label, DescriptionKey = "about",
+        Description = context.I18n.T("about"), IconKey = "Screenshot", ShowInActionPicker = !settings,
     };
-
-    /// <summary>无参数。按约定返回空列表而不是 null。</summary>
-    public IReadOnlyList<ParameterField> Parameters => Array.Empty<ParameterField>();
-
-    /// <summary>无参数可校验。</summary>
+    public IReadOnlyList<ParameterField> Parameters => [];
     public string? Validate(IReadOnlyDictionary<string, string> parameters) => null;
+    public string Preview(IReadOnlyDictionary<string, string> parameters) => context.I18n.T(Label);
+    public Task<ActionResult> ExecuteAsync(PluginActionInput input, CancellationToken cancellationToken) =>
+        session.RunAsync(settings, cancellationToken);
+}
 
-    /// <summary>无参数可预览。</summary>
-    public string Preview(IReadOnlyDictionary<string, string> parameters) => "";
-
-    /// <summary>
-    /// 执行。
-    /// <para>
-    /// <b>线程约束</b>：调用方（<c>PluginInvoker</c>）在唯一的动作线程上以同步方式等待本方法，
-    /// 所以实现里绝不能出现真正的异步等待 —— 一旦 <c>await</c> 到别的上下文就会死锁。
-    /// 宿主那侧自己会把框选识别 Task.Run 起来，这里只需发起。
-    /// </para>
-    /// </summary>
-    public Task<ActionResult> ExecuteAsync(PluginActionInput input, CancellationToken cancellationToken)
+internal sealed class OcrSession(IPluginContext context, IHostImageCaptureService images, IHostTextResultService results)
+{
+    private int _busy;
+    internal async Task<ActionResult> RunAsync(bool configure, CancellationToken token)
     {
+        if (Interlocked.Exchange(ref _busy, 1) != 0) return Notice("busy");
         try
         {
-            _context.ScreenCapture.CaptureAndRecognize();
+            token.ThrowIfCancellationRequested();
+            if (!context.Info.HasCapability(PluginCapability.Ui)) return Notice("failed");
+            OcrSettings settings;
+            try { settings = OcrSettings.Load(context.DataDirectory); }
+            catch when (configure) { settings = new(); }
+            while (true)
+            {
+                token.ThrowIfCancellationRequested();
+                if (configure)
+                {
+                    var draft = await OcrViews.ConfigureAsync(context, settings, token).ConfigureAwait(false);
+                    if (draft == null) return ActionResult.Empty;
+                    settings = draft; // Explicit test with the unsaved draft, never an initialization side effect.
+                }
+                if (settings.Provider == "Ai" && settings.KeyUnavailable) return Notice("noKey");
+                if (settings.Provider != "Local" && !context.Info.HasCapability(PluginCapability.Network)) return Notice("failed");
+                token.ThrowIfCancellationRequested();
+                var image = await images.SelectRegionAsync(token).ConfigureAwait(false);
+                if (image == null)
+                {
+                    if (configure) continue; // Esc during a trial returns to the unsaved draft.
+                    return ActionResult.Empty;
+                }
+                var sw = Stopwatch.StartNew();
+                var (text, engine) = await RecognizeAsync(image, settings, token).ConfigureAwait(false);
+                image = null;
+                token.ThrowIfCancellationRequested();
+                if (string.IsNullOrWhiteSpace(text))
+                {
+                    if (!configure) return Notice("empty");
+                    context.Notify.Notify(context.I18n.T("ActionTypeOcrShort"), context.I18n.T("empty"));
+                    continue;
+                }
+                bool copied = settings.AutoCopyToClipboard && await CopyAsync(results, text, token).ConfigureAwait(false);
+                if (settings.SearchInBrowser) await SearchAsync(results, text, token).ConfigureAwait(false);
+                if (!configure && !settings.ShowResultWindow && (copied || !settings.AutoCopyToClipboard)) return ActionResult.Empty;
+                // The shared clipboard service is bounded. Never truncate a long result or discard it silently.
+                if (!configure && !settings.ShowResultWindow && text.Length <= 8192) return Notice("notCopied");
+                bool editRequested = await OcrViews.ShowResultAsync(context, results, text, $"{engine} · {sw.ElapsedMilliseconds} ms", copied, token).ConfigureAwait(false);
+                if (!configure && !editRequested) return ActionResult.Empty;
+                configure = true;
+            }
         }
-        catch (PluginCapabilityDeniedException ex)
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { return ActionResult.Empty; }
+        catch (NotSupportedException) { return Notice("OcrAlertNoAvailableLanguages"); }
+        catch (Exception ex)
         {
-            // 走到这里说明清单的 capabilities 里少了 ScreenCapture。
-            // 异常消息本身已写明怎么修，这里把它记进日志，再给用户一句人话 ——
-            // 用户不该看到 .NET 异常文本。
-            _context.Log.Error("截屏识别被宿主拒绝：本插件未声明 ScreenCapture 能力", ex);
-            return Task.FromResult(ActionResult.Fail(T("capability.missing", Texts.CapabilityMissing)));
+            context.Log.Warn($"OCR failed ({ex.GetType().Name})");
+            return Notice("failed");
         }
+        finally { Volatile.Write(ref _busy, 0); }
+    }
 
-        return Task.FromResult(ActionResult.Empty);
+    private ActionResult Notice(string key) => ActionResult.Ok(context.I18n.T(key), silent: false);
+
+    private async Task<(string Text, string Engine)> RecognizeAsync(CapturedImage image, OcrSettings settings, CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        using var bitmap = ToBitmap(image);
+        string text, engine;
+        if (settings.Provider == "Local")
+        {
+            (text, string language) = await WindowsOcrProvider.RecognizeAsync(bitmap, settings, token).ConfigureAwait(false);
+            engine = context.I18n.T("OcrBadgeLocalEngine") + " · " + language;
+        }
+        else
+        {
+            using var http = HttpOcrProvider.CreateClient();
+            (text, engine) = settings.Provider switch
+            {
+                "Ai" => (await HttpOcrProvider.AiAsync(http, bitmap, settings, token).ConfigureAwait(false), settings.AiModel),
+                "Custom" => (await HttpOcrProvider.CustomAsync(http, bitmap, settings, token).ConfigureAwait(false), context.I18n.T("OcrProviderCustom")),
+                _ => throw new InvalidOperationException(),
+            };
+        }
+        token.ThrowIfCancellationRequested();
+        text = TextProcessing.PostProcessText(text, settings.RemoveSpacesBetweenCjk);
+        if (settings.Provider == "Local" && settings.MergeLines) text = TextProcessing.MergeWrappedLines(text);
+        return (text, engine);
+    }
+
+    internal static Bitmap ToBitmap(CapturedImage image)
+    {
+        var bmp = new Bitmap(image.Width, image.Height, PixelFormat.Format32bppArgb);
+        try
+        {
+            var data = bmp.LockBits(new Rectangle(0, 0, image.Width, image.Height), ImageLockMode.WriteOnly, PixelFormat.Format32bppArgb);
+            try
+            {
+                int stride = checked(image.Width * 4);
+                for (int row = 0; row < image.Height; row++)
+                    Marshal.Copy(image.Bgra32, row * stride, IntPtr.Add(data.Scan0, row * data.Stride), stride);
+            }
+            finally { bmp.UnlockBits(data); }
+            return bmp;
+        }
+        catch { bmp.Dispose(); throw; }
+    }
+
+    internal static async Task<bool> CopyAsync(IHostTextResultService service, string text, CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        return text.Length <= 8192 && await service.CopyAsync(text, token).ConfigureAwait(false);
+    }
+
+    internal static Task<bool> SearchAsync(IHostTextResultService service, string text, CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        string query = text.Trim();
+        if (query.Length > 80) query = query[..80];
+        return query.Length == 0 ? Task.FromResult(false) : service.OpenWebUrlAsync("https://www.bing.com/search?q=" + Uri.EscapeDataString(query), token);
     }
 }

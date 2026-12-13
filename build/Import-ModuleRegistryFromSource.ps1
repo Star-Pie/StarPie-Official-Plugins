@@ -36,11 +36,8 @@ foreach ($moduleDirectory in Get-ChildItem -LiteralPath $sourceRoot -Directory |
     if ($actionFile) { $match = [regex]::Match((Get-Content -LiteralPath $actionFile.FullName -Raw -Encoding UTF8), 'Id\s*=\s*"([^"]+)"'); if ($match.Success) { $fallbackContributionId = $match.Groups[1].Value } }
     # 进程插件没有 Action.cs，贡献点 ID 只能来自清单里的 actions[0].id。
     if ($runtime -eq 'process' -and [string]::IsNullOrWhiteSpace($fallbackContributionId)) { $firstAction = @($manifest.actions | Select-Object -First 1); if ($firstAction.Count -gt 0) { $fallbackContributionId = [string]$firstAction[0].id } }
-    $claims = @($manifest.claimedTypes)
-    $typeClaims = @($claims | ForEach-Object { [string]$_.typeName } | Where-Object { $_ })
-    $firstClaim = @($claims | Select-Object -First 1)
-    $contributionId = if ($firstClaim.Count -gt 0 -and $null -ne $firstClaim[0].PSObject.Properties['contributionId']) { [string]$firstClaim[0].contributionId } else { '' }
-    if ([string]::IsNullOrWhiteSpace($contributionId)) { $contributionId = $fallbackContributionId }
+    if ($manifest.id -cnotmatch '^starpie\.plugin\.[a-z0-9.-]+$') { throw "Unsupported official module id: $($manifest.id)" }
+    $contributionId = $fallbackContributionId
     # Some modules expose several actions from one plugin class rather than an
     # *Action.cs file. Their manifest features provide explicit action identities.
     if ([string]::IsNullOrWhiteSpace($contributionId)) {
@@ -51,7 +48,7 @@ foreach ($moduleDirectory in Get-ChildItem -LiteralPath $sourceRoot -Directory |
     $enabled = $true
     if ($manifest.release -and $null -ne $manifest.release.PSObject.Properties['enabled']) { $enabled = [bool]$manifest.release.enabled }
     $modules += [ordered]@{
-        id = [string]$manifest.id; name = [string]$manifest.name; project = ConvertTo-NormalizedRelativePath -BasePath $root -Path $projectFile.FullName; assembly = [string]$manifest.assembly; targetFramework = [string]$manifest.targetFramework; version = [string]$manifest.version; pluginId = [string]$manifest.id; contributionId = $contributionId; entryType = [string]$manifest.entryType; typeClaims = @($typeClaims); capabilities = @($manifest.capabilities); releaseDirectory = $moduleDirectory.Name; description = [string]$manifest.description; author = [string]$manifest.author; license = if ($manifest.license) { [string]$manifest.license } else { 'MIT' }; homepage = [string]$manifest.homepage; icon = $manifest.icon; tags = @($manifest.tags); features = @($manifest.features); enabled = $enabled; apiVersion = [string]$manifest.apiVersion; minHostVersion = [string]$manifest.minHostVersion; maxHostVersion = $manifest.maxHostVersion; runtime = $runtime; command = @($manifest.command); actions = @($manifest.actions)
+        id = [string]$manifest.id; name = [string]$manifest.name; project = ConvertTo-NormalizedRelativePath -BasePath $root -Path $projectFile.FullName; assembly = [string]$manifest.assembly; targetFramework = [string]$manifest.targetFramework; version = [string]$manifest.version; pluginId = [string]$manifest.id; contributionId = $contributionId; entryType = [string]$manifest.entryType; capabilities = @($manifest.capabilities); releaseDirectory = $moduleDirectory.Name; description = [string]$manifest.description; author = [string]$manifest.author; license = if ($manifest.license) { [string]$manifest.license } else { 'MIT' }; homepage = [string]$manifest.homepage; icon = $manifest.icon; tags = @($manifest.tags); features = @($manifest.features); enabled = $enabled; apiVersion = [string]$manifest.apiVersion; minHostVersion = [string]$manifest.minHostVersion; maxHostVersion = $manifest.maxHostVersion; runtime = $runtime; command = @($manifest.command); actions = @($manifest.actions)
     }
 }
 $sdkSource = Get-Content -LiteralPath (Join-Path $root 'sdk/StarPie.Plugin.Abstractions/PluginApi.cs') -Raw -Encoding UTF8

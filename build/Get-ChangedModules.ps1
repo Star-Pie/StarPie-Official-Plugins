@@ -77,7 +77,6 @@ try {
             version = $_.version
             pluginId = $_.pluginId
             contributionId = $_.contributionId
-            typeClaims = @($_.typeClaims)
             capabilities = @($_.capabilities)
             releaseDirectory = $_.releaseDirectory
         }

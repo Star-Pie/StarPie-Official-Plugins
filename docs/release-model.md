@@ -6,34 +6,19 @@ Each module-set release represents the complete official module state, but only 
 
 ## Example
 
-If OCR changes from `1.0.0` to `1.0.1`:
+If a sample extension changes from `1.0.0` to `1.0.1`:
 
 ```text
 Release: modules-2026.09.18.1
 Assets:
 - module-catalog.json
 - module-catalog.sigstore.json
-- StarPie.Plugin.Ocr-1.0.1.spkg
+- StarPie.Plugin.Example-1.0.1.spkg
 ```
 
 Unchanged modules are not uploaded again. Their catalog entries keep the package URL and SHA-256 from the release where they were last published.
 
-The release notes and catalog still list the complete current set:
-
-```text
-Launch          1.0.0
-WebUrl          1.0.0
-Folder          1.0.0
-Command         1.0.0
-ShellTool       1.0.0
-Tile            1.0.0
-ToggleTopmost   1.0.0
-MoveMonitor     1.0.0
-WindowOpacity   1.0.0
-SwitchWindow    1.0.0
-Ocr             1.0.1
-System          1.0.0
-```
+The active catalog omits the twelve retired host modules. A scoped update must still retain every unrelated module and its historical hashes, URLs and requirements. Obsolete action routing metadata is stripped from copied records. Earlier releases and their signed assets are not modified.
 
 ## Release sequence
 

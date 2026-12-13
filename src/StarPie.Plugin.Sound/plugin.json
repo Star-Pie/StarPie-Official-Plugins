@@ -17,7 +17,6 @@
   "capabilities": [
     "FileSystem"
   ],
-  "claimedTypes": [],
   "contributions": {
     "actions": false,
     "icons": true,

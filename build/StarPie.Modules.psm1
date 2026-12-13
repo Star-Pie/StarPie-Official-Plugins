@@ -84,6 +84,7 @@ function Get-EnabledModules {
 
     $modules = @($Registry.modules)
     return @($modules | Where-Object {
+        if ($_.id -notmatch '^starpie\.plugin\.') { return $false }
         if ($null -eq $_.PSObject.Properties['enabled']) { return $true }
         return $_.enabled -ne $false
     })

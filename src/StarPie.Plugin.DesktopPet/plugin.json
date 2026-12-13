@@ -20,7 +20,6 @@
   "release": {
     "enabled": true
   },
-  "claimedTypes": [],
   "contributions": {
     "actions": true,
     "icons": true,

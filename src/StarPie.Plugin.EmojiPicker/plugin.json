@@ -19,7 +19,6 @@
     "Clipboard",
     "FileSystem"
   ],
-  "claimedTypes": [],
   "contributions": {
     "actions": true,
     "icons": true,

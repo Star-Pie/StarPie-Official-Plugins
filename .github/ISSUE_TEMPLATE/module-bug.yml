@@ -7,7 +7,7 @@ body:
     id: module
     attributes:
       label: Module
-      placeholder: 'Launch / Ocr / Tile / ...'
+      placeholder: 'Macro / QuickSearch / KeypadLayer / ...'
     validations:
       required: true
   - type: input
