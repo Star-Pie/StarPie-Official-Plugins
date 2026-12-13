@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0-windows10.0.19041.0</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+    <EnableDefaultPageItems>false</EnableDefaultPageItems>
+    <AssemblyName>StarPie.Plugin.Ocr</AssemblyName>
+    <Version>1.0.0</Version>
+    <StarPieSdkProject Condition="'$(StarPieSdkProject)' == ''">$(MSBuildThisFileDirectory)..\..\sdk\StarPie.Plugin.Abstractions\StarPie.Plugin.Abstractions.csproj</StarPieSdkProject>
+  </PropertyGroup>
+  <ItemGroup>
+    <Using Remove="System.Windows.Forms;System.Drawing" />
+    <ProjectReference Include="$(StarPieSdkProject)" Private="false" />
+    <InternalsVisibleTo Include="Ocr.Tests" />
+    <AssemblyMetadata Include="StarPiePluginId" Value="starpie.plugin.ocr" />
+    <AssemblyMetadata Include="StarPiePluginName" Value="截屏识字 (OCR)" />
+    <AssemblyMetadata Include="StarPiePluginCapabilities" Value="ScreenCapture;Ui;Clipboard;Process;Network;FileSystem" />
+    <AssemblyMetadata Include="StarPiePluginApiVersion" Value="1.13" />
+    <AssemblyMetadata Include="StarPiePluginMinHostVersion" Value="2.0.1-beta.10" />
+    <AssemblyMetadata Include="StarPiePluginLicense" Value="MIT" />
+    <EmbeddedResource Include="Views/*.xaml" />
+    <None Update="plugin.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

@@ -4,7 +4,7 @@
 
 # StarPie 官方插件
 
-[![Modules](https://img.shields.io/badge/Modules-11-7c6ee6?style=flat-square)](#模块一览)
+[![Modules](https://img.shields.io/badge/Modules-12-7c6ee6?style=flat-square)](#模块一览)
 [![Host](https://img.shields.io/badge/Host-StarPie_v2.0.0-547fea?style=flat-square)](https://github.com/Star-Pie/StarPie/releases/tag/v2.0.0)
 [![Packages](https://img.shields.io/badge/Packages-.spkg-29a99b?style=flat-square)](https://github.com/Star-Pie/StarPie-Official-Plugins/releases)
 [![License](https://img.shields.io/badge/License-MIT-8790a6?style=flat-square)](LICENSE)
@@ -28,12 +28,13 @@ v2.0.0 通过客户端目录下载和校验官方插件。在 v2.0.1-beta.4 中�
 
 ## 模块一览
 
-当前源码维护 11 个扩展模块。启动、网址、文件夹、命令、右键工具、系统控制、窗口管理和截屏识字由新版主程序直接提供。旧版宿主仍可使用相应历史发行包，不要在新版中重复安装。
+当前源码维护 12 个扩展模块。启动、网址、文件夹、命令、右键工具、系统控制和窗口管理由新版主程序直接提供。截屏识字由独立 OCR 插件实现。旧版宿主仍可使用相应历史发行包，不要在新版中重复安装。
 
 ### 识别与搜索
 
 | 插件 | 用途 |
 | --- | --- |
+| [截屏识字](src/StarPie.Plugin.Ocr) | 复用主程序框选服务，本地 Windows OCR 或明确选择的 AI / HTTP 服务。 |
 | [二维码扫描](docs/plugin-configuration-gallery.md#qrscanner) | 识别鼠标附近或框选区域内的二维码。 |
 | [识图翻译](src/StarPie.Plugin.Selinga) | 调用外部进程处理图片翻译。 |
 | [快速搜索](src/StarPie.Plugin.QuickSearch) | 独立索引和搜索所选磁盘或目录。 |

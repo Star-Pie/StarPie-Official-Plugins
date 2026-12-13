@@ -1,0 +1,209 @@
+<Window
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+
+        WindowStartupLocation="CenterScreen"
+        WindowStyle="None"
+        AllowsTransparency="True"
+        Background="Transparent"
+        Width="680"
+        SizeToContent="Height"
+        MaxHeight="780">
+    <Window.Resources>
+        <Style x:Key="DialogButtonStyle" TargetType="Button">
+            <Setter Property="Background" Value="{DynamicResource SubtleCardBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource CardBorderBrush}" />
+            <Setter Property="BorderThickness" Value="{DynamicResource ArtBorderThickness}" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border Name="bd" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="8" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="bd" Property="Background" Value="{DynamicResource ItemHoverBrush}" />
+                                <Setter TargetName="bd" Property="BorderBrush" Value="{DynamicResource AccentPrimaryBrush}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </Window.Resources>
+
+    <Border Background="{DynamicResource CardBackgroundBrush}"
+            BorderBrush="{DynamicResource CardBorderBrush}"
+            BorderThickness="1"
+            CornerRadius="16"
+            Padding="22">
+        <Border.Effect>
+            <DropShadowEffect Color="#000000" BlurRadius="28" ShadowDepth="4" Opacity="0.5" />
+        </Border.Effect>
+        <ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel>
+            <!-- 标题栏 -->
+            <Grid Margin="0,0,0,16">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <TextBlock Text="📝" FontSize="20" VerticalAlignment="Center" Margin="0,0,10,0" />
+                    <StackPanel>
+                        <TextBlock Name="OcrHeaderTitleText" FontSize="14" FontWeight="Bold" Foreground="{DynamicResource TextPrimaryBrush}" />
+                        <TextBlock Name="OcrHeaderSubtitleText" FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,2,0,0" />
+                    </StackPanel>
+                </StackPanel>
+                <Button Name="OcrCloseButton" Grid.Column="1" Content="✕" Width="26" Height="26" Background="Transparent" Foreground="{DynamicResource TextMutedBrush}" BorderThickness="0" FontSize="13" Cursor="Hand" />
+            </Grid>
+
+            <!-- 1. OCR 引擎服务商选择 -->
+            <Border Background="{DynamicResource SubtleCardBrush}" BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="1" CornerRadius="10" Padding="12" Margin="0,0,0,12">
+                <StackPanel>
+                    <TextBlock Name="ProviderSectionText" FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,0,8" />
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <RadioButton Name="ProviderLocalRadio" Grid.Column="0" IsChecked="True" GroupName="OcrProviderGroup" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="11.5" />
+                        <RadioButton Name="ProviderAiRadio" Grid.Column="1" GroupName="OcrProviderGroup" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="11.5" />
+                        <RadioButton Name="ProviderCustomRadio" Grid.Column="2" GroupName="OcrProviderGroup" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="11.5" />
+                    </Grid>
+                </StackPanel>
+            </Border>
+
+            <!-- 2. 本地引擎专属设置 -->
+            <Border Name="LocalEngineSettingsPanel" Background="{DynamicResource SubtleCardBrush}" BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="1" CornerRadius="10" Padding="12" Margin="0,0,0,12" Visibility="Visible">
+                <StackPanel>
+                    <TextBlock Name="LocalEngineTitleText" FontSize="12" FontWeight="SemiBold" Foreground="#38BDF8" Margin="0,0,0,4" />
+                    <TextBlock Name="LocalEngineDescText" FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,0,8" TextWrapping="Wrap" />
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Name="PriorityLangLabelText" FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center" Margin="0,0,10,0" />
+                        <ComboBox Name="LocalLangComboBox" Grid.Column="1" Height="28" FontSize="11" Background="{DynamicResource InputBackgroundBrush}" Foreground="{DynamicResource TextPrimaryBrush}" BorderBrush="{DynamicResource InputBorderBrush}">
+                            <ComboBoxItem Tag="zh-Hans" Content="简体中文 (zh-Hans)" IsSelected="True" />
+                            <ComboBoxItem Tag="zh-Hant" Content="繁體中文 (zh-Hant)" />
+                            <ComboBoxItem Tag="en-US" Content="English (en-US)" />
+                            <ComboBoxItem Tag="ja-JP" Content="日本語 (ja-JP)" />
+                        </ComboBox>
+                    </Grid>
+                    <Border Name="LocalLangStatusAlertBorder" Background="#25F59E0B" BorderBrush="#80F59E0B" BorderThickness="{DynamicResource ArtBorderThickness}" CornerRadius="{DynamicResource ControlCornerRadius}" Padding="8,6" Margin="0,8,0,0" Visibility="Collapsed">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Name="LocalLangStatusAlertText" FontSize="11" Foreground="#FDE68A" VerticalAlignment="Center" TextWrapping="Wrap" />
+                            <Button Name="OpenOptionalFeaturesButton" Grid.Column="1" FontSize="10.5" Height="24" Padding="8,0" Margin="8,0,0,0" Style="{StaticResource DialogButtonStyle}" />
+                        </Grid>
+                    </Border>
+                </StackPanel>
+            </Border>
+
+            <!-- 3. AI 多模态大模型专属设置 -->
+            <Border Name="AiEngineSettingsPanel" Background="{DynamicResource SubtleCardBrush}" BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="1" CornerRadius="10" Padding="12" Margin="0,0,0,12" Visibility="Collapsed">
+                <StackPanel>
+                    <TextBlock Name="AiEngineTitleText" FontSize="12" FontWeight="SemiBold" Foreground="#A855F7" Margin="0,0,0,4" />
+                    <TextBlock Name="AiEngineDescText" FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,0,8" TextWrapping="Wrap" />
+                    <Grid Margin="0,0,0,6">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="90" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Name="AiEndpointLabelText" FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center" />
+                        <TextBox Name="AiEndpointTextBox" Grid.Column="1" Height="28" FontSize="11" Text="https://api.openai.com/v1" Background="{DynamicResource InputBackgroundBrush}" Foreground="{DynamicResource TextPrimaryBrush}" BorderBrush="{DynamicResource InputBorderBrush}" VerticalContentAlignment="Center" Padding="4,0" />
+                    </Grid>
+                    <Grid Margin="0,0,0,6">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="90" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Name="AiApiKeyLabelText" Text="API Key:" FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center" />
+                        <PasswordBox Name="AiApiKeyBox" Grid.Column="1" Height="28" FontSize="11" Background="{DynamicResource InputBackgroundBrush}" Foreground="{DynamicResource TextPrimaryBrush}" BorderBrush="{DynamicResource InputBorderBrush}" VerticalContentAlignment="Center" Padding="4,0" />
+                    </Grid>
+                    <Grid Margin="0,0,0,6">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="90" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Name="AiModelLabelText" FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center" />
+                        <TextBox Name="AiModelTextBox" Grid.Column="1" Height="28" FontSize="11" Text="gpt-4o-mini" Background="{DynamicResource InputBackgroundBrush}" Foreground="{DynamicResource TextPrimaryBrush}" BorderBrush="{DynamicResource InputBorderBrush}" VerticalContentAlignment="Center" Padding="4,0" />
+                        <ComboBox Name="AiModelPresetComboBox" Grid.Column="2" Height="28" Margin="6,0,0,0" FontSize="11" Background="{DynamicResource InputBackgroundBrush}" Foreground="{DynamicResource TextPrimaryBrush}" BorderBrush="{DynamicResource InputBorderBrush}">
+                            <ComboBoxItem Name="AiModelPresetItemDefault" IsSelected="True" />
+                            <ComboBoxItem Name="AiModelPresetItemGpt" Tag="gpt-4o-mini" />
+                            <ComboBoxItem Name="AiModelPresetItemQwen" Tag="Qwen/Qwen2.5-VL-72B-Instruct" />
+                            <ComboBoxItem Name="AiModelPresetItemOllama" Tag="llama3.2-vision" Content="Ollama Llama 3.2 Vision" />
+                            <ComboBoxItem Name="AiModelPresetItemZhipu" Tag="glm-4v-plus" />
+                        </ComboBox>
+                    </Grid>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="90" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Name="AiPromptModeLabelText" FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center" />
+                        <ComboBox Name="AiPromptModeComboBox" Grid.Column="1" Height="28" FontSize="11" Background="{DynamicResource InputBackgroundBrush}" Foreground="{DynamicResource TextPrimaryBrush}" BorderBrush="{DynamicResource InputBorderBrush}">
+                            <ComboBoxItem Name="AiPromptModeItemText" Tag="text" IsSelected="True" />
+                            <ComboBoxItem Name="AiPromptModeItemLatex" Tag="latex" />
+                            <ComboBoxItem Name="AiPromptModeItemMarkdown" Tag="markdown" />
+                            <ComboBoxItem Name="AiPromptModeItemTranslate" Tag="translate" />
+                        </ComboBox>
+                    </Grid>
+                </StackPanel>
+            </Border>
+
+            <!-- 4. 自定义 HTTP 专属设置 -->
+            <Border Name="CustomEngineSettingsPanel" Background="{DynamicResource SubtleCardBrush}" BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="1" CornerRadius="10" Padding="12" Margin="0,0,0,12" Visibility="Collapsed">
+                <StackPanel>
+                    <TextBlock Name="CustomEngineTitleText" FontSize="12" FontWeight="SemiBold" Foreground="#10B981" Margin="0,0,0,4" />
+                    <TextBlock Name="CustomEngineDescText" FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,0,8" TextWrapping="Wrap" />
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="90" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Name="CustomHttpUrlLabelText" FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center" />
+                        <TextBox Name="CustomHttpUrlTextBox" Grid.Column="1" Height="28" FontSize="11" Text="http://127.0.0.1:1224/api/ocr" Background="{DynamicResource InputBackgroundBrush}" Foreground="{DynamicResource TextPrimaryBrush}" BorderBrush="{DynamicResource InputBorderBrush}" VerticalContentAlignment="Center" Padding="4,0" />
+                    </Grid>
+                </StackPanel>
+            </Border>
+
+            <TextBlock Name="NetworkNotice" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,0,0,12" />
+            <!-- 5. 识别后通用行为选项 -->
+            <Border Background="{DynamicResource SubtleCardBrush}" BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="1" CornerRadius="10" Padding="12" Margin="0,0,0,14">
+                <StackPanel>
+                    <TextBlock Name="BehaviorsSectionText" FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,0,6" />
+                    <WrapPanel>
+                        <CheckBox Name="AutoCopyCheckBox" IsChecked="True" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="11" Margin="0,0,16,4" />
+                        <CheckBox Name="ShowResultWinCheckBox" IsChecked="True" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="11" Margin="0,0,16,4" />
+                        <CheckBox Name="RemoveCjkSpacesCheckBox" IsChecked="True" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="11" Margin="0,0,16,4" />
+                        <CheckBox Name="SearchCheckBox" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="11" Margin="0,0,16,4" />
+                        <CheckBox Name="MergeLinesCheckBox" IsChecked="True" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="11" Margin="0,0,16,4" />
+                    </WrapPanel>
+                </StackPanel>
+            </Border>
+
+            <TextBlock Name="TestResultLabel" TextWrapping="Wrap" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,0,8" />
+            <Button Name="ImportBtn" Style="{StaticResource DialogButtonStyle}" HorizontalAlignment="Left" Padding="12,5" Margin="0,0,0,12" />
+            <!-- 底栏按钮 -->
+            <Grid>
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Left">
+                    <Button Name="TestSnippetBtn" Style="{StaticResource DialogButtonStyle}" Height="32" Padding="12,0" FontSize="11.5" />
+                    <Button Name="TestConnBtn" Style="{StaticResource DialogButtonStyle}" Height="32" Padding="12,0" Margin="8,0,0,0" FontSize="11.5" />
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                    <Button Name="CancelBtn" Style="{StaticResource DialogButtonStyle}" Height="32" Padding="14,0" Margin="0,0,8,0" FontSize="11.5" />
+                    <Button Name="SaveBtn" Style="{StaticResource DialogButtonStyle}" Height="32" Padding="16,0" Background="{DynamicResource AccentPrimaryBrush}" Foreground="#FFFFFF" FontWeight="SemiBold" FontSize="11.5" />
+                </StackPanel>
+            </Grid>
+        </StackPanel></ScrollViewer>
+    </Border>
+</Window>
