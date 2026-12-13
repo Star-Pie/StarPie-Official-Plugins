@@ -16,7 +16,7 @@
     <AssemblyMetadata Include="StarPiePluginName" Value="截屏识字 (OCR)" />
     <AssemblyMetadata Include="StarPiePluginCapabilities" Value="ScreenCapture;Ui;Clipboard;Process;Network;FileSystem" />
     <AssemblyMetadata Include="StarPiePluginApiVersion" Value="1.13" />
-    <AssemblyMetadata Include="StarPiePluginMinHostVersion" Value="2.0.1-beta.10" />
+    <AssemblyMetadata Include="StarPiePluginMinHostVersion" Value="2.1.0-beta.1" />
     <AssemblyMetadata Include="StarPiePluginLicense" Value="MIT" />
     <EmbeddedResource Include="Views/*.xaml" />
     <None Update="plugin.json" CopyToOutputDirectory="PreserveNewest" />

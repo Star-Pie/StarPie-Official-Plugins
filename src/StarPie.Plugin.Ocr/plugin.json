@@ -8,7 +8,7 @@
   "license": "MIT",
   "version": "1.0.0",
   "apiVersion": "1.13",
-  "minHostVersion": "2.0.1-beta.10",
+  "minHostVersion": "2.1.0-beta.1",
   "maxHostVersion": null,
   "targetFramework": "net8.0-windows10.0.19041.0",
   "platform": "win-x64",
