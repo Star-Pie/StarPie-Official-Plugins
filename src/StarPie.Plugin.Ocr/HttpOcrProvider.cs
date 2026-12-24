@@ -29,6 +29,22 @@ internal static class HttpOcrProvider
     internal static HttpClient CreateClient() => new(new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false })
         { Timeout = TimeSpan.FromSeconds(25), MaxResponseContentBufferSize = 4 * 1024 * 1024 };
 
+    internal static bool UsesMaxCompletionTokens(Uri endpoint, string model)
+    {
+        string host = endpoint.Host;
+        if (host.Equals("api.openai.com", StringComparison.OrdinalIgnoreCase) ||
+            host.EndsWith(".openai.com", StringComparison.OrdinalIgnoreCase) ||
+            host.EndsWith(".openai.azure.com", StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+        return model.StartsWith("gpt-6", StringComparison.OrdinalIgnoreCase) ||
+               model.StartsWith("gpt-5", StringComparison.OrdinalIgnoreCase) ||
+               model.StartsWith("o1", StringComparison.OrdinalIgnoreCase) ||
+               model.StartsWith("o3", StringComparison.OrdinalIgnoreCase) ||
+               model.StartsWith("o4", StringComparison.OrdinalIgnoreCase);
+    }
+
 	/// <summary>2. OpenAI 兼容 / 本地 Ollama 多模态视觉模型 API</summary>
 	internal static async Task<string> AiAsync(HttpClient client, Bitmap bmp, OcrSettings config, CancellationToken token)
 	{
@@ -39,6 +55,8 @@ internal static class HttpOcrProvider
 		}
 
 		token.ThrowIfCancellationRequested();
+		Uri requestUri = AiEndpoint(endpoint, config.AiApiKey);
+		string model = string.IsNullOrWhiteSpace(config.AiModel) ? "gpt-6-luna" : config.AiModel.Trim();
 		string base64Image;
 		using (MemoryStream ms = new MemoryStream())
 		{
@@ -59,7 +77,7 @@ internal static class HttpOcrProvider
         using (var writer = new Utf8JsonWriter(payload))
         {
             writer.WriteStartObject();
-            writer.WriteString("model", string.IsNullOrWhiteSpace(config.AiModel) ? "gpt-4o-mini" : config.AiModel.Trim());
+            writer.WriteString("model", model);
             writer.WriteStartArray("messages");
             writer.WriteStartObject();
             writer.WriteString("role", "user");
@@ -77,11 +95,11 @@ internal static class HttpOcrProvider
             writer.WriteEndArray();
             writer.WriteEndObject();
             writer.WriteEndArray();
-            writer.WriteNumber("max_tokens", 2000);
+            writer.WriteNumber(UsesMaxCompletionTokens(requestUri, model) ? "max_completion_tokens" : "max_tokens", 2000);
             writer.WriteEndObject();
         }
 
-		using HttpRequestMessage request = new HttpRequestMessage(HttpMethod.Post, AiEndpoint(endpoint, config.AiApiKey));
+		using HttpRequestMessage request = new HttpRequestMessage(HttpMethod.Post, requestUri);
 		if (!string.IsNullOrWhiteSpace(config.AiApiKey))
 		{
 			request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", config.AiApiKey.Trim());
