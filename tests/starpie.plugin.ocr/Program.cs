@@ -59,15 +59,26 @@ internal static class Program
             }
             var handler = new FakeHttp();
             using var client = new HttpClient(handler);
+            Check(new OcrSettings().AiModel == "gpt-6-luna", "default OCR model migrated off gpt-4o-mini");
+            Check(HttpOcrProvider.UsesMaxCompletionTokens(new Uri("https://api.openai.com/v1/chat/completions"), "gpt-4o"), "OpenAI endpoint uses max_completion_tokens");
+            Check(HttpOcrProvider.UsesMaxCompletionTokens(new Uri("https://example.invalid/v1/chat/completions"), "gpt-6-luna"), "gpt-6 model uses max_completion_tokens");
+            Check(HttpOcrProvider.UsesMaxCompletionTokens(new Uri("https://example.invalid/v1/chat/completions"), "gpt-5-mini"), "gpt-5 model uses max_completion_tokens");
+            Check(HttpOcrProvider.UsesMaxCompletionTokens(new Uri("https://example.invalid/v1/chat/completions"), "o3"), "o3 model uses max_completion_tokens");
+            Check(!HttpOcrProvider.UsesMaxCompletionTokens(new Uri("https://example.invalid/v1/chat/completions"), "Qwen/Qwen2.5-VL-72B-Instruct"), "Qwen third-party keeps max_tokens");
+            Check(!HttpOcrProvider.UsesMaxCompletionTokens(new Uri("http://127.0.0.1:11434/v1/chat/completions"), "llama3.2-vision"), "Ollama keeps max_tokens");
+            Check(!HttpOcrProvider.UsesMaxCompletionTokens(new Uri("https://example.invalid/v1/chat/completions"), "glm-4v-plus"), "GLM keeps max_tokens");
             prefs.AiApiKey = "";
-            Check(HttpOcrProvider.AiAsync(client, bitmap, prefs, default).GetAwaiter().GetResult() == "model", "AI response");
+            prefs.AiModel = "gpt-6-luna";
+            Check(HttpOcrProvider.AiAsync(client, bitmap, prefs, default).GetAwaiter().GetResult() == "model", "AI response (gpt-6-luna)");
+            prefs.AiModel = "Qwen/Qwen2.5-VL-72B-Instruct";
+            Check(HttpOcrProvider.AiAsync(client, bitmap, prefs, default).GetAwaiter().GetResult() == "model", "AI response (Qwen)");
             prefs.CustomHttpUrl = "https://example.invalid/test";
             Check(HttpOcrProvider.CustomAsync(client, bitmap, prefs, default).GetAwaiter().GetResult() == "one" + Environment.NewLine + "two", "custom JSON");
-            Check(handler.Calls == 2, "mock requests only");
+            Check(handler.Calls == 3, "mock requests only");
             using var cancelled = new CancellationTokenSource();
             cancelled.Cancel();
             try { HttpOcrProvider.AiAsync(client, bitmap, prefs, cancelled.Token).GetAwaiter().GetResult(); throw new Exception("cancelled request accepted"); }
-            catch (OperationCanceledException) { Check(handler.Calls == 2, "cancelled image not sent"); }
+            catch (OperationCanceledException) { Check(handler.Calls == 3, "cancelled image not sent"); }
             Console.WriteLine($"PASS: {checks} OCR plugin checks");
             return 0;
         }
@@ -90,9 +101,22 @@ internal static class Program
         {
             Check(request.RequestUri!.Host == "example.invalid" && request.Method == HttpMethod.Post, "isolated transport");
             using var json = JsonDocument.Parse(await request.Content!.ReadAsStringAsync(token));
-            bool ai = ++Calls == 1;
+            int call = ++Calls;
+            bool ai = call <= 2;
             Check(ai ? json.RootElement.GetProperty("messages")[0].GetProperty("content")[1].GetProperty("image_url").GetProperty("url").GetString()!.StartsWith("data:image/jpeg;base64,")
                 : json.RootElement.GetProperty("base64").GetString()!.StartsWith("iVBOR"), "encoded request");
+            if (call == 1)
+            {
+                Check(json.RootElement.GetProperty("model").GetString() == "gpt-6-luna", "gpt-6-luna model sent");
+                Check(json.RootElement.GetProperty("max_completion_tokens").GetInt32() == 2000, "max_completion_tokens sent for gpt-6-luna");
+                Check(!json.RootElement.TryGetProperty("max_tokens", out _), "max_tokens omitted for gpt-6-luna");
+            }
+            else if (call == 2)
+            {
+                Check(json.RootElement.GetProperty("model").GetString() == "Qwen/Qwen2.5-VL-72B-Instruct", "Qwen model sent");
+                Check(json.RootElement.GetProperty("max_tokens").GetInt32() == 2000, "max_tokens sent for third-party Qwen");
+                Check(!json.RootElement.TryGetProperty("max_completion_tokens", out _), "max_completion_tokens omitted for third-party Qwen");
+            }
             return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(ai
                 ? """{"choices":[{"message":{"content":"model"}}]}""" : """{"data":[{"text":"one"},{"text":"two"}]}""") };
         }

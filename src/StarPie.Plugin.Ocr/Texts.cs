@@ -35,7 +35,7 @@ internal static class Texts
         Add("OcrAiApiKey", "API Key:", "API Key:", "API Key:", "API キー:");
         Add("OcrAiModel", "模型名称:", "模型名稱:", "Model Name:", "モデル名:");
         Add("OcrAiModelPresetDefault", "预设模型...", "預設模型...", "Preset Models...", "プリセットモデル...");
-        Add("OcrAiModelPresetGpt", "GPT-4o Mini (推荐)", "GPT-4o Mini (推薦)", "GPT-4o Mini (Recommended)", "GPT-4o Mini (推奨)");
+        Add("OcrAiModelPresetGpt", "GPT-6 Luna (推荐)", "GPT-6 Luna (推薦)", "GPT-6 Luna (Recommended)", "GPT-6 Luna (推奨)");
         Add("OcrAiModelPresetQwen", "通义千问 Qwen2.5-VL", "通義千問 Qwen2.5-VL", "Qwen2.5-VL", "Qwen2.5-VL");
         Add("OcrAiModelPresetOllama", "Ollama Llama 3.2 Vision", "Ollama Llama 3.2 Vision", "Ollama Llama 3.2 Vision", "Ollama Llama 3.2 Vision");
         Add("OcrAiModelPresetZhipu", "智谱 GLM-4V", "智譜 GLM-4V", "Zhipu GLM-4V", "Zhipu GLM-4V");

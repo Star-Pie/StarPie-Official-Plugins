@@ -11,7 +11,7 @@ internal sealed class OcrSettings
     public string Provider { get; set; } = "Local";
     public string LocalLanguage { get; set; } = "zh-Hans";
     public string AiEndpoint { get; set; } = "https://api.openai.com/v1";
-    public string AiModel { get; set; } = "gpt-4o-mini";
+    public string AiModel { get; set; } = "gpt-6-luna";
     public string AiPromptMode { get; set; } = "text";
     public string CustomHttpUrl { get; set; } = "http://127.0.0.1:1224/api/ocr";
     public bool AutoCopyToClipboard { get; set; } = true;
